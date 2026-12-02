@@ -1,4 +1,5 @@
 L1
+
 E1
 
 Red ones are anomalies and blue ones are noramal data
@@ -17,6 +18,7 @@ E4
 The multidimensional Z-score has the same limitation as the unidimeniosnal one, it detects well the anomalies that are far from the center of the normal data, it also misses anomalies inside it and produces false positives at the edge of normal data cluster, the balanced accuracy = 0.7333333333333334
 
 L2
+
 E1
 
 Points with high variance on x (far from the others on the x axis) get the highest leverage scores. Points with high variance only on y are not marked as high leverage because leverage only looks at x, not at y. In 2D it is the same, the points far away in the (x1, x2) plane get the highest scores
@@ -58,6 +60,7 @@ Maximization is a bit better than average here because the models with small n_n
 
 
 L3
+
 E1
 
 The points in the middle (where the normal data is) are blue and the ones in the corners are red. I used bins = 3, 10, 50, 200 so the difference is easier to see. With 3 bins the map is made of big blocks because every bin is wide, so all the points in the same stripe get the same score and the blue zone is very big. With 10 and 50 bins the blue zone gets smaller and more round, closer to the real normal data around (0, 0). With 200 bins it gets noisy, a lot of bins are almost empty so even points close to the middle get a low score (red/orange) and the map looks random. So too few bins = too rough, too many bins = too noisy
@@ -94,9 +97,33 @@ split 7 | IForest BA=0.966 AUC=0.996 | LODA BA=0.552 AUC=0.321 | DIF BA=0.779 AU
 split 8 | IForest BA=0.978 AUC=0.995 | LODA BA=0.631 AUC=0.742 | DIF BA=0.894 AUC=0.98
 split 9 | IForest BA=0.973 AUC=0.997 | LODA BA=0.652 AUC=0.752 | DIF BA=0.84 AUC=0.974
 
-Media pe 10 split-uri:
-IForest | mean BA = 0.971 | mean AUC = 0.997
-LODA | mean BA = 0.598 | mean AUC = 0.574
-DIF | mean BA = 0.817 | mean AUC = 0.971
+L4
 
- 
+E1
+
+OCSVM linear -> BA test = 0.983, AUC test = 1.0
+OCSVM rbf    -> BA test = 0.98,  AUC test = 1.0
+DeepSVDD     -> BA test = 0.854, AUC test = 0.962
+
+Both OCSVM kernels work almost perfect because the normal data is one small cluster in the corner and the anomalies are spread around it, so even a straight plane (linear) can separate them. DeepSVDD is worse, it marks some far anomalies as normal and some edge points of the cluster as anomalies, because with only 300 points the network doesn't learn the sphere around the data so well
+
+E2
+
+contamination train = 0.096
+best params -> kernel = rbf, gamma = 0.001, nu = 0.2
+best BA (cross-validation on train) = 0.868
+BA test = 0.868
+
+The grid search picked rbf with a small gamma, so the border around the normal data is smooth and not too tight. The best nu (0.2) is bigger than the real contamination (0.096), so the model marks more points as anomalies, which catches more real anomalies and gives a better balanced accuracy. The BA on test is the same as in cross-validation so the model doesn't overfit, and it is better than the KNN ensemble from L2 E4 (0.752)
+
+ E3
+
+shuttle dataset, 50% test, contamination = 0.072
+
+OCSVM rbf                -> BA = 0.975, AUC = 0.991
+DeepSVDD [16, 8]         -> BA = 0.852, AUC = 0.961
+DeepSVDD [32, 16]        -> BA = 0.855, AUC = 0.925
+DeepSVDD [64, 32]        -> BA = 0.732, AUC = 0.95
+DeepSVDD [128, 64, 32]   -> BA = 0.499, AUC = 0.391
+
+OCSVM is the best. For DeepSVDD the small networks work best, and the bigger the network the worse the results. The biggest one ([128, 64, 32]) fails completely (BA = 0.5, like guessing), because a big network can map all the points, anomalies included, to almost the same spot near the center of the sphere, so it can't tell them apart anymore
