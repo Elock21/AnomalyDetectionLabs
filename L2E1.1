@@ -1,0 +1,56 @@
+import numpy as np
+from matplotlib import pyplot
+
+np.random.seed(42)
+
+a = 2
+b = -1
+c = 1
+n = 30
+k = 10
+noise_params = [(0, 0.1), (1, 0.5), (2, 2)]
+colors = ['blue', 'green', 'orange', 'red']
+names = ['regular', 'high var x', 'high var y', 'high var x and y']
+
+fig, axes = pyplot.subplots(2, 3, figsize=(15, 8))
+
+for j, (mu, sigma2) in enumerate(noise_params):
+    var_x = [1, k, 1, k]
+    var_e = [sigma2, sigma2, k * sigma2, k * sigma2]
+
+    x1 = np.concatenate([np.random.normal(0, np.sqrt(v), n) for v in var_x])
+    x2 = np.concatenate([np.random.normal(0, np.sqrt(v), n) for v in var_x])
+    noise = np.concatenate([np.random.normal(mu, np.sqrt(v), n) for v in var_e])
+    y = a * x1 + b * x2 + c + noise
+    types = np.repeat([0, 1, 2, 3], n)
+
+    # matricea de design: x1, x2 si coloana de 1
+    X = np.column_stack((x1, x2, np.ones(len(x1))))
+
+    H = X @ np.linalg.inv(X.T @ X) @ X.T
+    leverage = np.diag(H)
+    print("mu =", mu, "sigma2 =", sigma2, "| suma leverage =", leverage.sum())
+
+    top = np.argsort(leverage)[-5:]
+
+    # grafic sus: planul (x1, x2), leverage-ul depinde doar de aceste coordonate
+    for t in range(4):
+        axes[0, j].scatter(x1[types == t], x2[types == t], c=colors[t], label=names[t])
+    axes[0, j].scatter(x1[top], x2[top], s=250, facecolors='none',
+                       edgecolors='black', linewidths=2, label='top leverage')
+    axes[0, j].set_title('mu = ' + str(mu) + ', sigma^2 = ' + str(sigma2))
+    axes[0, j].set_xlabel('x1')
+    axes[0, j].set_ylabel('x2')
+
+    # grafic jos: leverage score pentru fiecare punct
+    axes[1, j].scatter(range(len(x1)), leverage, c=[colors[t] for t in types])
+    axes[1, j].scatter(top, leverage[top], s=250, facecolors='none',
+                       edgecolors='black', linewidths=2)
+    axes[1, j].axhline(2 * 3 / len(x1), linestyle='--', color='gray', label='2p/n')
+    axes[1, j].set_xlabel('point index')
+    axes[1, j].set_ylabel('leverage score')
+
+axes[0, 0].legend()
+axes[1, 0].legend()
+pyplot.tight_layout()
+pyplot.show()
